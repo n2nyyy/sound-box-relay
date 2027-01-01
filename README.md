@@ -1,22 +1,16 @@
 # Sound Box Relay
 
-The Android app listens for incoming GCash payment notifications. It publishes the exact amount and, when enabled and present, the sender’s Philippine mobile number to a private ntfy topic. The ESP32 reads the same topic over HTTPS and uses its DFPlayer Mini to speak the amount. The phone and ESP32 can use different Wi-Fi or mobile networks.
+Sound Box Relay forwards incoming GCash payment notifications from an Android phone to an ESP32 and DFPlayer Mini. The phone and sound box can be on different networks. Both connect to the same private ntfy relay over HTTPS.
 
-## Run the Windows simulation
+## Install on your Android phone
 
-Install **Python 3** and **Android Studio** with **Android SDK Platform 35**, **SDK Build-Tools 35.0.0**, **Android SDK Platform-Tools** (ADB), **Android Emulator**, and an **API 35 Google APIs x86_64 system image**. Use Android Studio’s bundled JDK. If the emulator reports that hardware acceleration is unavailable, check Windows Hypervisor Platform. [Android Studio installation](https://developer.android.com/studio/install) · [Emulator acceleration](https://developer.android.com/studio/run/emulator-acceleration)
+1. On the phone that receives GCash notifications, sign in to GitHub and download **SoundBoxRelay.apk** from the [latest release](https://github.com/n2nyyy/sound-box-relay/releases/latest). Open the downloaded APK to install it. If Android asks, allow the browser or file manager you used to install apps from that source. The app requires Android 8.1 or newer. [Android install instructions](https://support.google.com/pixelphone/answer/7391672)
+2. Open **Sound Box Relay**, enter the HTTPS server address, private topic, and phone publisher token, and tap **Save connection**.
+3. For live GCash alerts, turn on GCash notifications. In Sound Box Relay, tap **Open notification access** and enable the app. **Include sender’s mobile number** is optional. The app forwards the amount and, when enabled and present, the number. It excludes names, references, balances, and raw notification text.
 
-1. Clone the repository and open it in Android Studio. Let Gradle sync, then create and start an API 35 virtual phone in **Device Manager**.
-2. In PowerShell from this folder, run `python .\simulate.py`. The receiver listens on Windows loopback and uses the installed Windows speech voice. Add `--silent` to print alerts without speaking.
-3. Run the **app** configuration in Android Studio. You can also install the built debug APK with `adb install -r .\app\build\outputs\apk\debug\app-debug.apk`.
-4. In **Sound Box Relay**, open **Notification access** and enable the app. Return to the app, scroll to **Laptop simulation**, select **Use laptop simulator**, then **Post sample notification**. Allow it to post Android notifications if asked.
-5. PowerShell should print and speak **Demo payment received, 1000 pesos and 25 centavos**. To test the optional phone number, enable **Include sender’s mobile number**, save the connection, and post another sample.
+## Configure the relay and ESP32
 
-The emulator sends to `http://10.0.2.2:8765/relay-demo`, which Android Emulator maps to Windows loopback. The debug app creates a synthetic notification and processes it through its Android notification listener. Real GCash notifications require a saved HTTPS connection. The Windows simulator stands in for both ntfy and the ESP32 speaker. [Emulator networking](https://developer.android.com/studio/run/emulator-networking-address)
-
-## Use the remote speaker
-
-1. Provision a private ntfy server with trusted HTTPS, message caching, and anonymous access denied. Give the phone a write-only user and the ESP32 a read-only user on one topic. For a self-hosted instance, configure `auth-file` and `auth-default-access: deny-all`, then run the following on the server with the same ntfy configuration used by its service. [ntfy access control](https://docs.ntfy.sh/config/#access-control) · [Access tokens](https://docs.ntfy.sh/publish/#access-tokens)
+1. Set up a private ntfy server with trusted HTTPS, message caching, and anonymous access denied. For a self-hosted instance, configure `auth-file` and `auth-default-access: deny-all`, then run these commands with the same ntfy configuration used by its service. [ntfy access control](https://docs.ntfy.sh/config/#access-control) · [Access tokens](https://docs.ntfy.sh/publish/#access-tokens)
 
    ```sh
    ntfy user add phone-relay
@@ -27,15 +21,14 @@ The emulator sends to `http://10.0.2.2:8765/relay-demo`, which Android Emulator 
    ntfy token add speaker-relay
    ```
 
-2. Install Sound Box Relay on the Android phone that receives GCash alerts. Turn on GCash notifications, grant Sound Box Relay notification access, and save the server origin, topic, and phone publisher token in the app. Enable forwarding of mobile numbers if the speaker should read them aloud. Sender names, raw notification text, balances, and reference numbers are excluded from the payload.
-3. On the ESP32, open [RelaySoundBox.ino](firmware/RelaySoundBox/RelaySoundBox.ino) in Arduino IDE. Select **ESP32 Dev Module** and install **DFRobotDFPlayerMini** and **ArduinoJson 7** through Library Manager. Copy `DeviceConfig.example.h` to `DeviceConfig.h` in the sketch folder. Enter the store’s 2.4 GHz Wi-Fi details, the same HTTPS server and topic, the read-only speaker token, and the trusted CA certificate for your server. The box needs working DNS and NTP as well as internet access to the relay.
-4. Leave the DFPlayer wired as in the supplied sketch. Keep clips 1–33 in their original copy order on the FAT32 card. Append [1005.mp3](firmware/audio/1005.mp3) (“and”) and [1006.mp3](firmware/audio/1006.mp3) (“centavos”), in that order. The sketch uses DFPlayer track indices, so if the indices differ, rebuild the track order on a spare card and test it before replacing the store card.
-5. Upload the sketch, then send `TEST` in the Arduino Serial Monitor at **115200 baud** with **Newline** selected. The box should say the sample amount and digits. For the live check, put the phone on mobile data, keep the ESP32 on store Wi-Fi, and verify a received payment on the phone and at the speaker.
+2. Open [RelaySoundBox.ino](firmware/RelaySoundBox/RelaySoundBox.ino) in Arduino IDE. Select **ESP32 Dev Module** and install **DFRobotDFPlayerMini** and **ArduinoJson 7** in Library Manager. Copy `DeviceConfig.example.h` to `DeviceConfig.h` in the sketch folder. Set the store’s 2.4 GHz Wi-Fi details, relay origin and topic, read-only speaker token, and trusted CA certificate for your relay. The ESP32 needs working DNS and NTP.
+3. Keep the DFPlayer wiring and clips 1–33 from the original sound box. Append [1005.mp3](firmware/audio/1005.mp3) (“and”) and [1006.mp3](firmware/audio/1006.mp3) (“centavos”), in that order, to the FAT32 card. Playback uses DFPlayer track indexes.
+4. Flash the updated sketch to the ESP32. If the original sketch is still installed and the box is already at the store, someone there needs to connect the ESP32 by USB and flash it. Replace the Wi-Fi password and relay credentials exposed in the original sketch before using this setup.
 
-The replacement sketch parses ntfy JSON and verifies the relay’s TLS certificate. Its wire format differs from the pasted sketch, so install the replacement firmware before testing with the app. Replace the Wi-Fi password and ntfy topic or credentials shown in the pasted sketch before live use. Keep the old MacroDroid publisher disabled for this topic.
+## Test the real speaker from your phone
 
-## Delivery behavior
+1. Put the phone on mobile data and leave the ESP32 connected to store Wi-Fi. In the app, tap **Check remote speaker**. No GCash transaction or notification access is needed for this check.
+2. The app should report that the relay accepted the check. Ask someone within earshot of the ESP32 to confirm the box says **“one, two, three.”** This verifies playback at the far end.
+3. To test payment detection, have the phone receive a real GCash payment. Compare the amount on the notification, the speaker announcement, and the entry in GCash transaction history.
 
-The parser supports the supplied notification wording, including amounts with commas and centavos. It ignores outgoing notifications and other apps. Supported amounts are ₱0.01 through ₱99,999.99. The receiver allows ten minutes from the notification for delivery, and the ESP32 plays alerts in sequence. A successful app status means the relay accepted the message. It does not confirm that the speaker played it. A GCash notification is a convenience alert. Check the GCash transaction history when confirming a payment.
-
-Live notification content can vary by GCash and device version. The local demo uses a sample notification and Windows speech. The physical ESP32, DFPlayer, SD card, and a real GCash notification require the live checks above.
+The parser supports the supplied GCash wording and amounts from ₱0.01 through ₱99,999.99, including centavos. Alerts expire ten minutes after posting. The app reports relay acceptance, and the person at the speaker confirms playback. Use GCash transaction history to confirm a payment.

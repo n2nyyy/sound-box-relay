@@ -1,14 +1,10 @@
 package ph.soundbox.relay;
 
-import android.Manifest;
 import android.app.Activity;
-import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -24,13 +20,13 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import java.util.UUID;
 
 public final class MainActivity extends Activity {
     private static final int INK = Color.rgb(20, 41, 38);
     private static final int MUTED = Color.rgb(69, 90, 84);
     private static final int GREEN = Color.rgb(0, 101, 76);
     private static final int PAPER = Color.rgb(244, 249, 246);
-    private static final String CHANNEL = "relay-demo";
     private EditText server, topic, token;
     private Switch sharePhone;
     private TextView access, delivery;
@@ -80,19 +76,9 @@ public final class MainActivity extends Activity {
         add(sharePhone, 6);
         text("When enabled, the speaker reads the number aloud if GCash includes it.", 14, MUTED, false);
         button("Save connection", true, this::saveConnection);
+        button("Check remote speaker", false, this::checkSpeaker);
         delivery = text("", 15, MUTED, false);
         delivery.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-
-        if (BuildConfig.DEBUG) {
-            section("Laptop simulation");
-            text("Post a sample Android notification and send it to the laptop speaker.", 15, MUTED, false);
-            button("Use laptop simulator", false, () -> {
-                RelaySettings.save(this, RelaySettings.DEMO_SERVER, RelaySettings.DEMO_TOPIC, "", false);
-                showSettings();
-                showDelivery();
-            });
-            button("Post sample notification", false, this::postDemo);
-        }
 
         showSettings();
         RelaySettings.prefs(this).registerOnSharedPreferenceChangeListener(changes);
@@ -119,7 +105,7 @@ public final class MainActivity extends Activity {
         String channel = topic.getText().toString().trim();
         String credential = token.getText().toString().trim();
         RelaySettings candidate = new RelaySettings(address, channel, credential, sharePhone.isChecked(), "");
-        if (!candidate.live() && !candidate.demo()) {
+        if (!candidate.live()) {
             delivery.setText("Enter an HTTPS server address, a topic with letters, digits, underscores or hyphens, and an ntfy publisher token.");
             return;
         }
@@ -137,39 +123,25 @@ public final class MainActivity extends Activity {
     }
 
     private void showDelivery() {
-        String saved = RelaySettings.prefs(this).getString("status", "");
         RelaySettings settings = RelaySettings.load(this);
-        String idle = settings.demo() ? "Laptop simulator selected."
-                : settings.live() ? "Ready for an incoming GCash notification." : "Save a connection to start.";
-        delivery.setText(saved.isEmpty() ? idle : saved);
-    }
-
-    private void postDemo() {
-        if (!RelaySettings.load(this).demo() || !hasAccess()) {
-            delivery.setText("Select the laptop simulator and enable notification access first.");
+        if (!settings.live()) {
+            delivery.setText("Save a connection to start.");
             return;
         }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-            return;
-        }
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Simulation", NotificationManager.IMPORTANCE_DEFAULT));
-        String body = "You have received PHP 1,000.25 of GCash from DEMO. 09000000000.";
-        Notification notification = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_notify_more)
-                .setContentTitle("Simulation · You have received money in GCash!")
-                .setContentText(body)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
-                .setAutoCancel(true).build();
-        manager.notify(PaymentListener.DEMO_TAG, 1, notification);
-        delivery.setText("Sample posted. Waiting for the laptop relay.");
+        delivery.setText(RelaySettings.prefs(this).getString("status", "Ready for an incoming GCash notification."));
     }
 
-    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
-        super.onRequestPermissionsResult(request, permissions, grants);
-        if (request == 1 && grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) postDemo();
+    private void checkSpeaker() {
+        RelaySettings settings = RelaySettings.load(this);
+        if (!settings.live()) {
+            delivery.setText("Save your relay connection before checking the speaker.");
+            return;
+        }
+        long timestamp = System.currentTimeMillis();
+        String event = UUID.randomUUID().toString();
+        String payload = "relay-test-v1/" + timestamp / 1000 + "/" + event + "/0/-";
+        RelaySettings.prefs(this).edit().putString("status", "Speaker check queued.").apply();
+        PublishWorker.enqueue(this, settings, timestamp, event, payload, true);
     }
 
     private EditText field(String label, String hint, int inputType) {

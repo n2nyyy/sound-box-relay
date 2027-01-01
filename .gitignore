@@ -7,4 +7,3 @@ local.properties
 *.jks
 *.keystore
 firmware/RelaySoundBox/DeviceConfig.h
-__pycache__/

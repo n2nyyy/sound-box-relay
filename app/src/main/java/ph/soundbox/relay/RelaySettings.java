@@ -6,9 +6,6 @@ import java.net.URI;
 import java.util.UUID;
 
 record RelaySettings(String server, String topic, String token, boolean phone, String revision) {
-    static final String DEMO_SERVER = "http://10.0.2.2:8765";
-    static final String DEMO_TOPIC = "relay-demo";
-
     static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("relay", Context.MODE_PRIVATE);
     }
@@ -27,10 +24,6 @@ record RelaySettings(String server, String topic, String token, boolean phone, S
         prefs(context).edit().putString("server", server).putString("topic", topic)
                 .putString("token", token).putBoolean("phone", phone)
                 .putString("revision", UUID.randomUUID().toString()).remove("status").apply();
-    }
-
-    boolean demo() {
-        return BuildConfig.DEBUG && DEMO_SERVER.equals(server) && DEMO_TOPIC.equals(topic) && token.isEmpty();
     }
 
     boolean live() {

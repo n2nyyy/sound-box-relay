@@ -124,12 +124,15 @@ bool handleAlert(const char* message, time_t now) {
   const char* event = fields[2];
   const char* amount = fields[3];
   const char* phone = fields[4];
-  if (strcmp(fields[0], "relay-v1") != 0 || strlen(timestamp) != 10 || !digitsOnly(timestamp)
+  const bool speakerCheck = strcmp(fields[0], "relay-test-v1") == 0;
+  if ((!speakerCheck && strcmp(fields[0], "relay-v1") != 0) || strlen(timestamp) != 10 || !digitsOnly(timestamp)
       || !validEvent(event) || strlen(amount) > 7 || !digitsOnly(amount) || !validPhone(phone)) return false;
 
   const time_t posted = strtoll(timestamp, nullptr, 10);
   const long centavos = atol(amount);
-  if (posted <= now - ALERT_LIFETIME_SECONDS || posted > now + 60 || centavos < 1 || centavos > 9999999) return false;
+  if (posted <= now - ALERT_LIFETIME_SECONDS || posted > now + 60) return false;
+  if (speakerCheck ? (strcmp(amount, "0") != 0 || strcmp(phone, "-") != 0)
+                   : (centavos < 1 || centavos > 9999999)) return false;
   for (const auto& previous : announced) if (strcmp(previous, event) == 0) return false;
 
   char indexKey[8];
@@ -138,7 +141,17 @@ bool handleAlert(const char* message, time_t now) {
   strcpy(announced[nextHistory], event);
   nextHistory = (nextHistory + 1) % HISTORY_SIZE;
   storage.putUInt("next", nextHistory);
-  announce(centavos, phone);
+  if (speakerCheck) {
+    clipCount = 0;
+    nextClip = 0;
+    addClip(1);
+    addClip(2);
+    addClip(3);
+    playNext();
+    Serial.println("Remote speaker check started.");
+  } else {
+    announce(centavos, phone);
+  }
   return true;
 }
 
@@ -183,7 +196,6 @@ void pollRelay(time_t now) {
 
 void setup() {
   Serial.begin(115200);
-  Serial.setTimeout(50);
   Serial2.begin(9600, SERIAL_8N1, 16, 17);
   delay(1500);
   if (!player.begin(Serial2, false)) Serial.println("Check the DFPlayer wiring and SD card.");
@@ -206,17 +218,12 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-  Serial.println("Sound box ready. Connect Wi-Fi and use TEST in Serial Monitor to check the clips.");
+  Serial.println("Sound box ready. Use Check remote speaker on the phone.");
 }
 
 void loop() {
   if (player.available() && player.readType() == DFPlayerPlayFinished && playing) playNext();
   if (playing && millis() - clipStarted > CLIP_TIMEOUT_MS) playNext();
-  if (!playing && Serial.available()) {
-    String command = Serial.readStringUntil('\n');
-    command.trim();
-    if (command == "TEST") announce(100025, "09000000000");
-  }
   if (playing || !storageReady || WiFi.status() != WL_CONNECTED || millis() - lastPoll < POLL_INTERVAL_MS) return;
   time_t now = time(nullptr);
   if (now < 1700000000) return;

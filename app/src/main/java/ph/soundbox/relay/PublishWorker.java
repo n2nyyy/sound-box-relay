@@ -4,6 +4,12 @@ import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import androidx.work.Constraints;
+import androidx.work.Data;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import java.io.IOException;
@@ -13,6 +19,17 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public final class PublishWorker extends Worker {
+    static void enqueue(Context context, RelaySettings settings, long timestamp,
+                        String event, String payload, boolean speakerCheck) {
+        Data data = new Data.Builder().putString("payload", payload).putString("event", event)
+                .putBoolean("speaker_check", speakerCheck).putLong("timestamp", timestamp)
+                .putString("revision", settings.revision()).build();
+        Constraints constraints = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(PublishWorker.class)
+                .setInputData(data).setConstraints(constraints).build();
+        WorkManager.getInstance(context).enqueueUniqueWork(event, ExistingWorkPolicy.KEEP, request);
+    }
+
     public PublishWorker(Context context, WorkerParameters params) {
         super(context, params);
     }
@@ -20,11 +37,12 @@ public final class PublishWorker extends Worker {
     @Override public Result doWork() {
         Context context = getApplicationContext();
         RelaySettings settings = RelaySettings.load(context);
-        boolean demo = getInputData().getBoolean("demo", false);
-        if (!settings.revision().equals(getInputData().getString("revision"))
-                || (demo ? !settings.demo() : !settings.live())
-                || !context.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(
-                        new ComponentName(context, PaymentListener.class))) {
+        boolean speakerCheck = getInputData().getBoolean("speaker_check", false);
+        if (!settings.revision().equals(getInputData().getString("revision")) || !settings.live()) {
+            return Result.failure();
+        }
+        if (!speakerCheck && !context.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(
+                new ComponentName(context, PaymentListener.class))) {
             return Result.failure();
         }
         long timestamp = getInputData().getLong("timestamp", 0);
@@ -47,7 +65,7 @@ public final class PublishWorker extends Worker {
             connection.setReadTimeout(8000);
             connection.setRequestMethod("POST");
             connection.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
-            if (!demo) connection.setRequestProperty("Authorization", "Bearer " + settings.token());
+            connection.setRequestProperty("Authorization", "Bearer " + settings.token());
             connection.setDoOutput(true);
             connection.setFixedLengthStreamingMode(body.length);
             try (OutputStream output = connection.getOutputStream()) { output.write(body); }
@@ -56,7 +74,8 @@ public final class PublishWorker extends Worker {
                 SharedPreferences.Editor history = sent.edit().putLong(event, timestamp);
                 sent.getAll().forEach((id, time) -> { if ((Long) time <= cutoff) history.remove(id); });
                 history.commit();
-                status(demo ? "Demo delivered to the laptop." : "Payment alert accepted by the relay.");
+                status(speakerCheck ? "Speaker check accepted by the relay. Listen for “one, two, three” at the box."
+                        : "Payment alert accepted by the relay.");
                 return Result.success();
             }
             if (code == 408 || code == 429 || code >= 500) {
