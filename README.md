@@ -4,7 +4,7 @@ Sound Box Relay forwards incoming GCash payment notifications from an Android ph
 
 ## Install on your Android phone
 
-1. On the phone that receives GCash notifications, sign in to GitHub and download **SoundBoxRelay.apk** from the [latest release](https://github.com/n2nyyy/sound-box-relay/releases/latest). Open the downloaded APK to install it. If Android asks, allow the browser or file manager you used to install apps from that source. The app requires Android 8.1 or newer. [Android install instructions](https://support.google.com/pixelphone/answer/7391672)
+1. Open **SoundBoxRelay.apk** on the phone that receives GCash notifications. If Android asks, allow the browser or file manager you used to install apps from that source. The app requires Android 8.1 or newer. [Android install instructions](https://support.google.com/pixelphone/answer/7391672)
 2. Open **Sound Box Relay**, enter the HTTPS server address, private topic, and phone publisher token, and tap **Save connection**.
 3. For live GCash alerts, turn on GCash notifications. In Sound Box Relay, tap **Open notification access** and enable the app. **Include sender’s mobile number** is optional. The app forwards the amount and, when enabled and present, the number. It excludes names, references, balances, and raw notification text.
 
