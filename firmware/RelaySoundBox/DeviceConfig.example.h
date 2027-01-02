@@ -6,8 +6,5 @@ constexpr char NTFY_URL[] = "https://relay.example.com";
 constexpr char NTFY_TOPIC[] = "store-speaker";
 constexpr char NTFY_READ_TOKEN[] = "tk_REPLACE_WITH_SUBSCRIBER_TOKEN";
 
-constexpr char ROOT_CA[] = R"PEM(
------BEGIN CERTIFICATE-----
-REPLACE_WITH_THE_TRUSTED_CA_PEM_FOR_YOUR_NTFY_SERVER
------END CERTIFICATE-----
-)PEM";
+// Empty uses the ESP32's built-in public CA bundle. Set a PEM for a private CA.
+constexpr char ROOT_CA[] = "";

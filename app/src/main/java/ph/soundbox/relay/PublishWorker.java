@@ -64,6 +64,7 @@ public final class PublishWorker extends Worker {
             connection.setConnectTimeout(8000);
             connection.setReadTimeout(8000);
             connection.setRequestMethod("POST");
+            connection.setRequestProperty("User-Agent", "SoundBoxRelay/0.3 (Android)");
             connection.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
             connection.setRequestProperty("Authorization", "Bearer " + settings.token());
             connection.setDoOutput(true);

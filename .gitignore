@@ -7,3 +7,8 @@ local.properties
 *.jks
 *.keystore
 firmware/RelaySoundBox/DeviceConfig.h
+relay/node_modules/
+relay/.wrangler/
+relay/wrangler.jsonc
+relay/.dev.vars*
+relay/.env*

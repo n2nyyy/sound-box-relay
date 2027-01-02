@@ -1,6 +1,6 @@
 # Sound Box Relay
 
-Sound Box Relay forwards incoming GCash payment notifications from an Android phone to an ESP32 and DFPlayer Mini. The phone and sound box can be on different networks. Both connect to the same private ntfy relay over HTTPS.
+Sound Box Relay forwards incoming GCash payment notifications from an Android phone to an ESP32 and DFPlayer Mini. The phone and sound box can be on different networks. Both connect to a private HTTPS relay. This project includes a Cloudflare Workers and D1 relay that you can deploy on the Free plan without a VPS or a domain.
 
 ## Install on your Android phone
 
@@ -8,22 +8,15 @@ Sound Box Relay forwards incoming GCash payment notifications from an Android ph
 2. Open **Sound Box Relay**, enter the HTTPS server address, private topic, and phone publisher token, and tap **Save connection**.
 3. For live GCash alerts, turn on GCash notifications. In Sound Box Relay, tap **Open notification access** and enable the app. **Include sender’s mobile number** is optional. The app forwards the amount and, when enabled and present, the number. It excludes names, references, balances, and raw notification text.
 
-## Configure the relay and ESP32
+## Deploy the relay
 
-1. Set up a private ntfy server with trusted HTTPS, message caching, and anonymous access denied. For a self-hosted instance, configure `auth-file` and `auth-default-access: deny-all`, then run these commands with the same ntfy configuration used by its service. [ntfy access control](https://docs.ntfy.sh/config/#access-control) · [Access tokens](https://docs.ntfy.sh/publish/#access-tokens)
+Follow the [Cloudflare deployment guide](relay/README.md) to create the Worker and D1 database, generate the two tokens, and configure your phone and ESP32. An existing private ntfy service with caching also supports the same publish and poll requests.
 
-   ```sh
-   ntfy user add phone-relay
-   ntfy user add speaker-relay
-   ntfy access phone-relay store-speaker wo
-   ntfy access speaker-relay store-speaker ro
-   ntfy token add phone-relay
-   ntfy token add speaker-relay
-   ```
+## Configure the ESP32
 
-2. Open [RelaySoundBox.ino](firmware/RelaySoundBox/RelaySoundBox.ino) in Arduino IDE. Select **ESP32 Dev Module** and install **DFRobotDFPlayerMini** and **ArduinoJson 7** in Library Manager. Copy `DeviceConfig.example.h` to `DeviceConfig.h` in the sketch folder. Set the store’s 2.4 GHz Wi-Fi details, relay origin and topic, read-only speaker token, and trusted CA certificate for your relay. The ESP32 needs working DNS and NTP.
-3. Keep the DFPlayer wiring and clips 1–33 from the original sound box. Append [1005.mp3](firmware/audio/1005.mp3) (“and”) and [1006.mp3](firmware/audio/1006.mp3) (“centavos”), in that order, to the FAT32 card. Playback uses DFPlayer track indexes.
-4. Flash the updated sketch to the ESP32. If the original sketch is still installed and the box is already at the store, someone there needs to connect the ESP32 by USB and flash it. Replace the Wi-Fi password and relay credentials exposed in the original sketch before using this setup.
+1. Open [RelaySoundBox.ino](firmware/RelaySoundBox/RelaySoundBox.ino) in Arduino IDE. Use the **Arduino-ESP32 3.3.12** board package, select **ESP32 Dev Module**, and install **DFRobotDFPlayerMini** and **ArduinoJson 7** in Library Manager. Copy `DeviceConfig.example.h` to `DeviceConfig.h`. Set the store’s 2.4 GHz Wi-Fi details, relay origin and topic, and read-only speaker token. Leave `ROOT_CA` empty for the built-in public CA bundle, or set it to the trusted PEM for a private CA. The ESP32 needs working DNS and NTP.
+2. Keep the DFPlayer wiring and clips 1–33 from the original sound box. Append [1005.mp3](firmware/audio/1005.mp3) (“and”) and [1006.mp3](firmware/audio/1006.mp3) (“centavos”), in that order, to the FAT32 card. Playback uses DFPlayer track indexes.
+3. Flash the updated sketch to the ESP32. If the box is already at the store, someone there needs to connect the ESP32 by USB and flash it. Replace the Wi-Fi password and relay credentials exposed in the original sketch before using this setup.
 
 ## Test the real speaker from your phone
 

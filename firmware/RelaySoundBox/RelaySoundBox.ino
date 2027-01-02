@@ -157,8 +157,10 @@ bool handleAlert(const char* message, time_t now) {
 
 void pollRelay(time_t now) {
   WiFiClientSecure client;
-  client.setCACert(ROOT_CA);
+  if (ROOT_CA[0] != '\0') client.setCACert(ROOT_CA);
+  else client.useBuiltinCACertBundle();
   HTTPClient http;
+  http.setUserAgent("SoundBoxRelay/0.3 (ESP32)");
   http.setConnectTimeout(4000);
   http.setTimeout(4000);
   http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
